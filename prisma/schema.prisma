@@ -1,0 +1,86 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountType {
+  savings
+  current
+  fixed
+}
+
+enum TransactionType {
+  deposit
+  withdrawal
+  transfer_in
+  transfer_out
+}
+
+enum Role {
+  customer
+  teller
+  admin
+}
+
+model Customer {
+  id            Int            @id @default(autoincrement())
+  firstName     String
+  lastName      String
+  email         String         @unique
+  passwordHash  String
+  role          Role           @default(customer)
+  createdAt     DateTime       @default(now())
+  accounts      Account[]
+  refreshTokens RefreshToken[]
+}
+
+model Account {
+  id            Int         @id @default(autoincrement())
+  accountNumber String      @unique
+  accountType   AccountType
+  balance       Decimal     @default(0) @db.Decimal(15, 2)
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+
+  customerId   Int
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  transactions Transaction[]
+
+  @@index([customerId])
+}
+
+model Transaction {
+  id          Int             @id @default(autoincrement())
+  type        TransactionType
+  amount      Decimal         @db.Decimal(15, 2)
+  description String?
+  createdAt   DateTime        @default(now())
+
+  accountId Int
+  account   Account @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
